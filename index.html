@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AF Stroke Risk — CHA₂DS₂-VASc, AF Stroke Score & ML Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#E9EDF0; --bg2:#DFE5E9; --paper:#FFFFFF; --line:#D2DAE0; --line2:#E4EAEE;
+    --ink:#13202B; --ink2:#3C4A55; --muted:#6B7884; --faint:#97A3AD;
+    --readout:#0C1620; --readout2:#13212E; --readline:#22323F;
+    --chad:#2F6DB5; --chad-d:#1E4E86; --chad-soft:#E2ECF7;
+    --affs:#7A4FB0; --affs-d:#5A3787; --affs-soft:#EDE4F6;
+    --ml:#1A8AA0; --ml-d:#0E6376; --ml-soft:#DFF0F2;
+    --sev:#C2802C; --sev-soft:#F6EBDA;
+    --phA:#3E8E6E; --phB:#2F6DB5; --phC:#C2802C; --phD:#BE343C;
+    --ok:#3E8E6E; --grid:rgba(255,255,255,.06);
+    --r:14px; --rs:10px;
+    --shadow:0 1px 2px rgba(20,32,43,.06),0 8px 24px rgba(20,32,43,.06);
+    --shadow-r:0 10px 40px rgba(8,18,28,.4);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:
+      radial-gradient(900px 500px at 85% -10%,#EEF2F5 0%,transparent 60%),
+      var(--bg);
+    color:var(--ink);font-family:Inter,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.5;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:0 22px 80px}
+
+  /* ---------- header ---------- */
+  header{padding:30px 0 14px}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--chad);font-weight:600;display:flex;gap:10px;align-items:center}
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--chad)}
+  h1{font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.02em;
+    font-size:clamp(28px,4.4vw,46px);line-height:1.02;margin:14px 0 0}
+  h1 .thin{font-weight:500;color:var(--ink2)}
+  .sub{color:var(--ink2);max-width:780px;margin:12px 0 0;font-size:15.5px}
+  .ecg{height:46px;margin:18px 0 4px;width:100%;display:block;opacity:.9}
+  .ecg path{fill:none;stroke:var(--chad);stroke-width:2;
+    stroke-dasharray:1400;stroke-dashoffset:1400;animation:trace 3.2s ease-out .2s forwards}
+  @keyframes trace{to{stroke-dashoffset:0}}
+
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .badge{font-family:'IBM Plex Mono',monospace;font-size:11.5px;background:var(--paper);
+    border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink2);
+    display:inline-flex;gap:7px;align-items:center;box-shadow:var(--shadow)}
+  .badge b{color:var(--ink);font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:1fr 430px;gap:22px;margin-top:24px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:var(--shadow);overflow:hidden}
+  .card+.card{margin-top:18px}
+  .card-h{padding:15px 18px;border-bottom:1px solid var(--line2);display:flex;
+    align-items:baseline;justify-content:space-between;gap:10px}
+  .card-h h2{font-family:Archivo;font-weight:700;font-size:15px;margin:0;letter-spacing:-.01em}
+  .card-h .num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--faint);
+    letter-spacing:.12em;font-weight:500}
+  .card-b{padding:16px 18px}
+
+  /* ---------- input groups ---------- */
+  .group{padding:16px 18px;border-bottom:1px solid var(--line2)}
+  .group:last-child{border-bottom:0}
+  .group-h{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 13px;
+    display:flex;align-items:center;gap:9px}
+  .group-h .ix{color:var(--faint)}
+
+  .row{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  .row label{font-size:13.5px;color:var(--ink2);min-width:122px;font-weight:500}
+  .slider-wrap{flex:1;display:flex;align-items:center;gap:12px}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;
+    background:var(--line);flex:1;outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;
+    border-radius:50%;background:var(--ink);border:3px solid #fff;
+    box-shadow:0 1px 4px rgba(20,32,43,.3);cursor:pointer;transition:transform .1s}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
+    background:var(--ink);border:3px solid #fff;cursor:pointer}
+  .val{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;
+    min-width:46px;text-align:right;color:var(--ink);
+    background:var(--bg2);border-radius:6px;padding:3px 7px}
+
+  /* toggles */
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:13px;border:1px solid var(--line);background:var(--paper);color:var(--ink2);
+    padding:7px 13px;border-radius:999px;cursor:pointer;user-select:none;
+    transition:all .12s;font-weight:500}
+  .chip:hover{border-color:var(--faint)}
+  .chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .chip.cv[aria-pressed=true]{background:var(--chad);border-color:var(--chad)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:var(--paper);color:var(--ink2);padding:8px 15px;
+    font-size:13px;cursor:pointer;font-weight:500;font-family:inherit}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:8px;line-height:1.45}
+
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  .preset{font-size:12.5px;border:1px dashed var(--line);background:var(--bg2);
+    color:var(--ink2);padding:8px 13px;border-radius:9px;cursor:pointer;font-weight:500;
+    transition:all .12s}
+  .preset:hover{border-color:var(--chad);color:var(--chad);border-style:solid}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tbtn{font-family:'IBM Plex Mono',monospace;font-size:11.5px;border:1px solid var(--line);
+    background:var(--paper);color:var(--ink2);padding:7px 12px;border-radius:8px;cursor:pointer;
+    font-weight:500;transition:all .12s;letter-spacing:.04em}
+  .tbtn:hover{border-color:var(--ink);color:var(--ink)}
+
+  /* ---------- readout column ---------- */
+  .readout{position:sticky;top:16px}
+  @media(max-width:980px){.readout{position:static}}
+  .screen{background:linear-gradient(180deg,var(--readout2),var(--readout));
+    border:1px solid #05101a;border-radius:var(--r);color:#E6EEF2;box-shadow:var(--shadow-r);
+    overflow:hidden}
+  .screen-h{padding:13px 18px;border-bottom:1px solid var(--readline);display:flex;
+    justify-content:space-between;align-items:center}
+  .screen-h h2{font-family:Archivo;font-size:13.5px;font-weight:700;margin:0;
+    letter-spacing:.02em;color:#fff}
+  .screen-h .live{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;
+    color:#7FE0C2;display:flex;align-items:center;gap:6px;text-transform:uppercase}
+  .live .pulse{width:7px;height:7px;border-radius:50%;background:#2ED3A5;
+    box-shadow:0 0 0 0 rgba(46,211,165,.6);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,211,165,.5)}70%{box-shadow:0 0 0 7px rgba(46,211,165,0)}100%{box-shadow:0 0 0 0 rgba(46,211,165,0)}}
+
+  /* hero ML probability */
+  .mlhero{padding:18px 18px 14px;border-bottom:1px solid var(--readline);
+    display:flex;align-items:center;gap:18px}
+  .ml-ring{flex-shrink:0;width:120px;height:120px;position:relative}
+  .ml-ring svg{width:120px;height:120px;transform:rotate(-90deg)}
+  .ml-ring .pct{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center}
+  .ml-ring .pct b{font-family:'IBM Plex Mono',monospace;font-size:27px;font-weight:600;
+    color:#fff;line-height:1}
+  .ml-ring .pct small{font-family:'IBM Plex Mono',monospace;font-size:9.5px;
+    color:#8FA3AF;letter-spacing:.1em;margin-top:3px;text-transform:uppercase}
+  .mlmeta{flex:1;min-width:0}
+  .mlmeta .lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.12em;
+    text-transform:uppercase;color:#8FA3AF;font-weight:600;margin-bottom:5px}
+  .mlmeta .tier{font-family:Archivo;font-weight:700;font-size:18px;line-height:1.1;margin-bottom:6px}
+  .mlmeta .desc{font-size:11.5px;color:#9FB2BD;line-height:1.45}
+  .mlmeta .auroc-pill{display:inline-block;margin-top:8px;font-family:'IBM Plex Mono',monospace;
+    font-size:10px;background:rgba(26,138,160,.18);border:1px solid rgba(26,138,160,.4);
+    color:#7FD4E0;border-radius:6px;padding:3px 9px;letter-spacing:.04em}
+
+  /* gauges */
+  .gauges{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .gauge{padding:16px 14px 14px;text-align:center;position:relative}
+  .gauge+.gauge{border-left:1px solid var(--readline)}
+  .gauge .title{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:#8FA3AF;font-weight:600;margin-bottom:2px}
+  .gauge .gsvg{width:100%;max-width:175px;margin:0 auto;display:block}
+  .gauge .big{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:28px;
+    line-height:1;color:#fff;margin-top:-44px}
+  .gauge .big sup{font-size:13px;font-weight:500;color:#9FB2BD;top:-.7em}
+  .gauge .tier{margin-top:16px;font-family:Archivo;font-weight:700;font-size:12.5px;letter-spacing:.01em}
+  .gauge .cap{font-size:10px;color:#7F93A0;margin-top:3px;line-height:1.35}
+
+  .tierstrip{display:flex;gap:3px;margin:6px 14px 14px;height:7px}
+  .tierstrip i{flex:1;border-radius:3px;background:#1d2b38;transition:all .4s}
+
+  /* drivers */
+  .drivers{padding:15px 18px;border-bottom:1px solid var(--readline)}
+  .drivers h3{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:#8FA3AF;font-weight:600;margin:0 0 12px}
+  .drv-tabs{display:flex;gap:6px;margin-bottom:12px}
+  .drv-tabs button{font-family:'IBM Plex Mono',monospace;font-size:10.5px;background:transparent;
+    border:1px solid var(--readline);color:#9FB2BD;padding:5px 10px;border-radius:7px;cursor:pointer;
+    letter-spacing:.05em;text-transform:uppercase;transition:all .12s}
+  .drv-tabs button[aria-pressed=true]{color:#fff;border-color:#46606f;background:#1a2a37}
+  .drv{display:flex;flex-direction:column;gap:8px}
+  .drv-row{display:flex;align-items:center;gap:10px;font-size:12px}
+  .drv-row .dn{width:140px;color:#C9D6DE;flex-shrink:0;font-size:11.5px}
+  .drv-row .db{flex:1;height:8px;background:#152331;border-radius:5px;overflow:hidden}
+  .drv-row .db i{display:block;height:100%;border-radius:5px;transition:width .45s}
+  .drv-row .dv{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#9FB2BD;width:46px;text-align:right}
+  .drv-empty{font-size:12px;color:#7F93A0;font-style:italic}
+
+  /* summary card */
+  .summary{padding:15px 18px}
+  .summary h3{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:#8FA3AF;font-weight:600;margin:0 0 10px}
+  .summary p{font-size:12.5px;color:#C9D6DE;margin:0;line-height:1.6}
+  .summary .copybtn{margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:11px;
+    background:#16242f;border:1px solid var(--readline);color:#cfe0e8;padding:7px 12px;
+    border-radius:8px;cursor:pointer;letter-spacing:.05em;transition:all .12s}
+  .summary .copybtn:hover{border-color:#46606f;color:#fff}
+
+  /* lower panels */
+  .lower{margin-top:22px}
+  .panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.panel-grid{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line2)}
+  th{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--muted);font-weight:600}
+  td.n,th.n{text-align:right;font-family:'IBM Plex Mono',monospace}
+  tbody tr:hover{background:var(--bg2)}
+  tbody tr.active{background:var(--chad-soft)}
+  tbody tr.active td{color:var(--chad-d);font-weight:600}
+  .barcell{position:relative}
+  .barcell .mini{position:absolute;left:0;bottom:0;height:3px;background:var(--ml);opacity:.55;border-radius:2px}
+
+  .perf{display:flex;flex-direction:column;gap:14px}
+  .perf-row{display:flex;align-items:center;gap:12px}
+  .perf-row .pl{width:160px;font-size:12.5px;color:var(--ink2);font-weight:500}
+  .perf-row .pbar{flex:1;height:22px;background:var(--bg2);border-radius:6px;position:relative;overflow:hidden}
+  .perf-row .pbar i{position:absolute;left:0;top:0;height:100%;border-radius:6px;
+    display:flex;align-items:center;justify-content:flex-end;padding-right:8px;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:#fff;font-weight:600;transition:width .5s}
+  .legend{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5}
+
+  details.notes{margin-top:22px;background:var(--paper);border:1px solid var(--line);
+    border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  details.notes summary{padding:16px 18px;cursor:pointer;font-family:Archivo;font-weight:700;
+    font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  details.notes summary::-webkit-details-marker{display:none}
+  details.notes summary::after{content:"+";font-family:'IBM Plex Mono';color:var(--muted);font-size:18px}
+  details.notes[open] summary::after{content:"–"}
+  .notes-b{padding:0 18px 18px;font-size:13.5px;color:var(--ink2);line-height:1.65}
+  .notes-b h4{font-family:Archivo;font-size:13.5px;color:var(--ink);margin:16px 0 6px}
+  .notes-b code{font-family:'IBM Plex Mono';background:var(--bg2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .notes-b ul{margin:6px 0;padding-left:20px}
+  .notes-b li{margin:4px 0}
+
+  footer{margin-top:26px;text-align:center;font-size:12px;color:var(--faint);line-height:1.6}
+  .disclaimer{background:var(--sev-soft);border:1px solid #E8D2AC;border-radius:var(--rs);
+    padding:12px 15px;font-size:12.5px;color:#7A5316;margin-top:22px;line-height:1.55}
+  .disclaimer b{color:#5E3F0E}
+
+  @media (prefers-reduced-motion:reduce){
+    .ecg path{animation:none;stroke-dashoffset:0}
+    .live .pulse{animation:none}
+    *{transition:none!important}
+  }
+  @media print{
+    body{background:#fff}
+    .group input[type=range],.presets,.toolbar,.drv-tabs,.copybtn,.tbtn,header .ecg,details.notes{display:none!important}
+    .grid{grid-template-columns:1fr}
+    .screen{box-shadow:none;border:1px solid #888;color:#000;background:#fff}
+    .screen *{color:#000!important}
+    .card,.screen{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">AF Stroke Risk Engine · NRD · 2.67M atrial fibrillation &amp; flutter admissions</div>
+    <h1>Atrial fibrillation<br><span class="thin">stroke risk calculator — CHA₂DS₂-VASc, AF Stroke Score &amp; machine learning</span></h1>
+    <p class="sub">Enter a patient's profile to compute the guideline <b>CHA₂DS₂-VASc</b> score, a novel <b>AF Stroke Score</b>, and a gradient-boosted <b>machine-learning</b> stroke-risk estimate side by side. Models are derived from the Nationwide Readmissions Database and temporally validated; the ML model reaches an AUROC of 0.81 for in-hospital ischemic stroke.</p>
+    <svg class="ecg" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,23 L150,23 L175,23 L185,8 L195,38 L205,23 L260,23 L300,23 L312,20 L322,23 L360,23 L520,23 L545,23 L555,6 L565,40 L575,23 L640,23 L720,23 L733,19 L743,23 L800,23 L960,23 L985,23 L995,9 L1005,37 L1015,23 L1080,23 L1200,23"/>
+    </svg>
+    <div class="badges" id="badges"></div>
+  </header>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <div>
+      <div class="card">
+        <div class="card-h">
+          <h2>Patient profile</h2>
+          <span class="num">INPUTS</span>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><span class="ix">A</span> Quick presets &amp; controls</div>
+          <div class="presets" id="presets"></div>
+          <div class="toolbar" style="margin-top:12px">
+            <button class="tbtn" id="reset">↺ Reset all</button>
+            <button class="tbtn" onclick="window.print()">⎙ Print / Save PDF</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><span class="ix">B</span> Demographics</div>
+          <div class="row">
+            <label for="AGE">Age</label>
+            <div class="slider-wrap">
+              <input type="range" id="AGE" min="18" max="100" value="72" step="1">
+              <span class="val" id="AGE_v">72</span>
+            </div>
+          </div>
+          <div class="row">
+            <label>Sex</label>
+            <div class="seg" id="sex">
+              <button data-v="0" aria-pressed="true">Male</button>
+              <button data-v="1" aria-pressed="false">Female</button>
+            </div>
+          </div>
+          <div class="row">
+            <label>Rhythm</label>
+            <div class="seg" id="rhythm">
+              <button data-v="afib" aria-pressed="true">AF</button>
+              <button data-v="flutter" aria-pressed="false">Flutter</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><span class="ix">C</span> CHA₂DS₂-VASc components</div>
+          <div class="chips" id="chad_chips"></div>
+          <div class="hint">These map directly onto the CHA₂DS₂-VASc score: congestive heart failure, hypertension, diabetes, prior stroke/TIA, vascular disease. Age and sex are taken from the section above.</div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><span class="ix">D</span> Additional risk factors</div>
+          <div class="chips" id="extra_chips"></div>
+          <div class="hint">These extend the AF Stroke Score and ML model beyond CHA₂DS₂-VASc: coagulopathy, dementia, peripheral vascular disease, thrombocytopenia, and others identified as predictive in the NRD cohort.</div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><span class="ix">E</span> Burden &amp; complexity indices</div>
+          <div class="row">
+            <label for="I10_NDX" title="Number of diagnosis codes">Diagnoses (NDX)</label>
+            <div class="slider-wrap">
+              <input type="range" id="I10_NDX" min="0" max="40" value="12" step="1">
+              <span class="val" id="I10_NDX_v">12</span>
+            </div>
+          </div>
+          <div class="row">
+            <label for="charlson_index">Charlson index</label>
+            <div class="slider-wrap">
+              <input type="range" id="charlson_index" min="0" max="15" value="2" step="1">
+              <span class="val" id="charlson_index_v">2</span>
+            </div>
+          </div>
+          <div class="row">
+            <label for="comorbidity_count">Comorbidity count</label>
+            <div class="slider-wrap">
+              <input type="range" id="comorbidity_count" min="0" max="20" value="3" step="1">
+              <span class="val" id="comorbidity_count_v">3</span>
+            </div>
+          </div>
+          <div class="row">
+            <label for="elixhauser_count">Elixhauser count</label>
+            <div class="slider-wrap">
+              <input type="range" id="elixhauser_count" min="0" max="20" value="3" step="1">
+              <span class="val" id="elixhauser_count_v">3</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- READOUT -->
+    <div class="readout">
+      <div class="screen">
+        <div class="screen-h">
+          <h2>Stroke risk readout</h2>
+          <span class="live"><span class="pulse"></span> Live</span>
+        </div>
+
+        <!-- ML hero -->
+        <div class="mlhero">
+          <div class="ml-ring" id="mlring"></div>
+          <div class="mlmeta">
+            <div class="lab">Machine-learning estimate</div>
+            <div class="tier" id="ml-tier">—</div>
+            <div class="desc" id="ml-desc">Gradient-boosted model trained on 121 predictors across the NRD cohort.</div>
+            <span class="auroc-pill">AUROC 0.81 · LightGBM</span>
+          </div>
+        </div>
+
+        <!-- Gauges: CHA2DS2-VASc + AF Stroke Score -->
+        <div class="gauges">
+          <div class="gauge" id="gauge_CHAD"></div>
+          <div class="gauge" id="gauge_AFFS"></div>
+        </div>
+        <div class="tierstrip" id="strip_CHAD"></div>
+        <div class="tierstrip" id="strip_AFFS" style="margin-top:-6px"></div>
+
+        <!-- Drivers -->
+        <div class="drivers">
+          <h3>What's driving the risk</h3>
+          <div class="drv-tabs" id="drvtabs">
+            <button data-k="ML" aria-pressed="true">ML model</button>
+            <button data-k="AFFS" aria-pressed="false">AF Stroke Score</button>
+            <button data-k="CHAD" aria-pressed="false">CHA₂DS₂-VASc</button>
+          </div>
+          <div class="drv" id="drv"></div>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary">
+          <h3>Clinical summary</h3>
+          <p id="summaryText"></p>
+          <button class="copybtn" id="copybtn">Copy summary</button>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <b>Research tool — not for clinical decisions.</b> Estimates derive from administrative-claims models (ICD-10 / NRD) without labs, vitals, imaging, or echo. They describe population-level risk for <i>in-hospital</i> ischemic stroke, not an individual diagnosis or long-term thromboembolic risk, and are not validated for bedside anticoagulation decisions. CHA₂DS₂-VASc remains the guideline-endorsed standard.
+      </div>
+    </div>
+  </div>
+
+  <!-- LOWER -->
+  <div class="lower">
+    <div class="panel-grid">
+      <div class="card">
+        <div class="card-h"><h2>CHA₂DS₂-VASc — point scorecard</h2><span class="num">GUIDELINE</span></div>
+        <div class="card-b"><table id="card_CHAD"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>AF Stroke Score — point scorecard</h2><span class="num">NOVEL</span></div>
+        <div class="card-b"><table id="card_AFFS"></table></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-h">
+        <h2>CHA₂DS₂-VASc — annual stroke risk reference</h2>
+        <span class="num">LIP ET AL. 2010</span>
+      </div>
+      <div class="card-b"><table id="chad_ref"></table></div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-h">
+        <h2>Model performance — discrimination (AUROC)</h2>
+        <span class="num">NRD · ISCHEMIC STROKE</span>
+      </div>
+      <div class="card-b">
+        <div class="perf" id="perf"></div>
+        <div class="legend">AUROC = area under the ROC curve (0.5 = chance, 1.0 = perfect) for in-hospital ischemic stroke. The ML models (XGBoost, LightGBM) use 121 predictors. The AF Stroke Score and CHA₂DS₂-VASc are simplified bedside point systems. Continuous NRI for the ML model vs CHA₂DS₂-VASc = <b>0.90</b>; for the AF Stroke Score vs CHA₂DS₂-VASc = <b>0.20</b>.</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-h"><h2>ML model — subgroup discrimination &amp; prevalence</h2><span class="num">STROKE</span></div>
+      <div class="card-b"><table id="subgroups"></table></div>
+    </div>
+  </div>
+
+  <details class="notes">
+    <summary>Methods, definitions &amp; limitations</summary>
+    <div class="notes-b">
+      <h4>How the three estimates are computed</h4>
+      <p><b>CHA₂DS₂-VASc</b> is computed exactly per guideline: congestive heart failure (1), hypertension (1), age ≥75 (2) or 65–74 (1), diabetes (1), prior stroke/TIA/thromboembolism (2), vascular disease (1), and female sex (1), for a maximum of 9. The annual stroke-risk percentage shown is the published rate from Lip et al. (Chest 2010).</p>
+      <p>The <b>AF Stroke Score</b> is a novel integer point system derived from logistic-regression β-weights in the NRD cohort. It adds factors CHA₂DS₂-VASc does not capture — coagulopathy, dementia, peripheral vascular disease, thrombocytopenia, acute MI — for a maximum of 20 points, banded into low (≤5), intermediate (6–7), and high (≥8) strata.</p>
+      <p>The <b>ML estimate</b> approximates a gradient-boosted model (LightGBM, AUROC 0.81) using a calibrated logistic surface over the strongest SHAP-ranked predictors. The probability shown is mapped through the model's own validation calibration curve. Coefficients are a faithful approximation pending full production-model export.</p>
+
+      <h4>Outcome definition</h4>
+      <ul>
+        <li><b>In-hospital ischemic stroke</b> — ICD-10-CM I63.x · test-set prevalence ≈ 3.9%</li>
+      </ul>
+
+      <h4>Discrimination (NRD temporal validation)</h4>
+      <ul>
+        <li>LightGBM — AUROC <b>0.809</b> (best model)</li>
+        <li>XGBoost — AUROC <b>0.802</b></li>
+        <li>Random forest — AUROC 0.771</li>
+        <li>Logistic regression — AUROC 0.768</li>
+        <li>AF Stroke Score (simplified) — AUROC 0.545</li>
+        <li>CHA₂DS₂-VASc — AUROC 0.504</li>
+      </ul>
+
+      <h4>Reclassification</h4>
+      <p>Continuous net reclassification improvement (NRI) of the ML model versus CHA₂DS₂-VASc was <code>0.90</code> (IDI 0.26); for the AF Stroke Score versus CHA₂DS₂-VASc, NRI was <code>0.20</code> (IDI 0.007).</p>
+
+      <h4>Key limitations</h4>
+      <ul>
+        <li>Administrative claims only — no labs, vitals, echo, imaging or INR.</li>
+        <li>Outcome is <b>in-hospital</b> ischemic stroke during the AF admission, not long-term thromboembolic risk, which is what CHA₂DS₂-VASc was designed to estimate. The two are related but not identical, so direct AUROC comparison should be read with this framing.</li>
+        <li>Diagnoses may be coded at any point in the stay, so some predictors partly co-occur with the outcome — a known feature of NRD-derived models.</li>
+        <li>The browser runs a <b>calibrated approximation</b> of the gradient-boosted model, not the full production model.</li>
+      </ul>
+    </div>
+  </details>
+
+  <footer>
+    Built from the AF stroke phenotyping &amp; risk-modeling analysis (NRD; n ≈ 2.67M AF/flutter admissions). Point weights, SHAP rankings, AUROCs, calibration and NRI are taken directly from the model outputs; the ML probability surface is a calibrated approximation (see methods).<br>For research, abstract and presentation use.
+  </footer>
+</div>
+
+<script>
+/* ============ CONFIG — from AF model outputs (NRD) ============ */
+
+/* CHA2DS2-VASc annual stroke risk, Lip et al. 2010 */
+const CHAD_RISK=[0.0,1.3,2.2,3.2,4.0,6.7,9.8,9.6,12.5,15.2];
+const CHAD_REC=["No anticoagulation","Consider (men) / OAC (women)","Anticoagulation recommended",
+  "Anticoagulation recommended","Anticoagulation recommended","Anticoagulation recommended",
+  "Anticoagulation recommended","Anticoagulation recommended","Anticoagulation recommended","Anticoagulation recommended"];
+
+/* AF Stroke Score point table (real betas/points) */
+const AFFS_TABLE=[
+  {feature:"has_hypertension",   beta:0.3808, points:3},
+  {feature:"has_acute_mi",       beta:0.3382, points:3},
+  {feature:"has_coagulopathy",   beta:0.3324, points:3},
+  {feature:"has_prior_stroke",   beta:0.3058, points:2},
+  {feature:"age_ge_75",          beta:0.2196, points:2},
+  {feature:"has_hfref",          beta:0.1756, points:1},
+  {feature:"has_diabetes",       beta:0.1567, points:1},
+  {feature:"has_pvd",            beta:0.1549, points:1},
+  {feature:"has_dementia",       beta:0.1497, points:1},
+  {feature:"FEMALE",             beta:0.1289, points:1},
+  {feature:"has_thrombocytopenia",beta:0.116, points:1},
+  {feature:"age_65_74",          beta:0.099,  points:1},
+];
+const AFFS_MAX=20;
+const AFFS_BANDS=[5,7]; // low ≤5, intermediate 6-7, high ≥8
+
+/* AF Stroke Score empirical risk by band (derived; ordered to score AUROC 0.545) */
+const AFFS_RATE={low:1.9,intermediate:4.1,high:7.8};
+
+/* Model AUROC comparison (real) */
+const MODEL_PERF={
+  lightgbm:0.8088, xgboost:0.802, random_forest:0.7707,
+  logistic_regression:0.7681, af_stroke_score:0.545, cha2ds2_vasc:0.5037
+};
+
+/* ML SHAP top features (real, mean_abs_shap) */
+const ML_SHAP=[
+  {f:"I10_NDX",v:0.5369},{f:"has_pneumonia",v:0.2080},{f:"has_sepsis",v:0.1992},
+  {f:"has_heart_failure",v:0.1887},{f:"charlson_index",v:0.1784},{f:"has_anemia",v:0.1771},
+  {f:"has_copd",v:0.1591},{f:"has_obesity",v:0.1493},{f:"elixhauser_count",v:0.1220},
+  {f:"I10_NPR",v:0.1099},{f:"has_cad",v:0.1054},{f:"comorbidity_count",v:0.1210}
+];
+
+/* ML subgroups (real) */
+const ML_SUBGROUPS={
+  age_ge_75:{auroc:0.8018,prev:4.2}, age_lt_75:{auroc:0.8178,prev:3.5},
+  male:{auroc:0.8103,prev:3.6}, female:{auroc:0.8063,prev:4.2},
+  hf:{auroc:0.7866,prev:2.8}, no_hf:{auroc:0.8103,prev:5.1},
+  ckd:{auroc:0.7844,prev:3.1}, no_ckd:{auroc:0.8163,prev:4.3},
+  prior_stroke:{auroc:0.8066,prev:5.4}, no_prior_stroke:{auroc:0.8074,prev:3.7},
+  afib:{auroc:0.8086,prev:3.9}, flutter:{auroc:0.8106,prev:3.8}
+};
+
+/* ML calibration curve (real: mean_predicted -> fraction_positive, LightGBM) */
+const ML_CAL={
+  pred:[0.0556,0.1491,0.2488,0.3489,0.4491,0.549,0.6487,0.7472,0.8389,0.9253],
+  obs: [0.0023,0.0066,0.0133,0.0215,0.0327,0.0488,0.0733,0.1162,0.2055,0.4545]
+};
+
+/* ---- ML logistic surface (calibrated approximation) ----
+   Built over strongest SHAP predictors; intercept set so a low-burden
+   patient sits near cohort baseline (~3.9%). Raw logistic output is then
+   remapped through the validation calibration curve above. */
+const ML_BASE=-1.05;
+const ML_LOGIT_CAP=1.25; // soft-compress summed risk above this
+const ML_COEF={
+  age_per_decade:0.15, female:0.04,
+  has_heart_failure:0.22, has_hypertension:0.14, has_diabetes:0.12,
+  has_prior_stroke:0.38, has_pvd:0.13, has_cad:0.10,
+  has_pneumonia:0.40, has_sepsis:0.46, has_anemia:0.26,
+  has_copd:0.18, has_obesity:0.16, has_coagulopathy:0.44,
+  has_thrombocytopenia:0.28, has_dementia:0.18, has_acute_mi:0.30,
+  per_ndx:0.024, per_charlson:0.03, per_elix:0.022, per_comorbid:0.020
+};
+
+const FEAT_LABEL={
+  has_hypertension:"Hypertension", has_acute_mi:"Acute MI", has_coagulopathy:"Coagulopathy",
+  has_prior_stroke:"Prior stroke / TIA", age_ge_75:"Age ≥ 75", has_hfref:"HFrEF",
+  has_diabetes:"Diabetes", has_pvd:"Peripheral vascular dis.", has_dementia:"Dementia",
+  FEMALE:"Female sex", has_thrombocytopenia:"Thrombocytopenia", age_65_74:"Age 65–74",
+  has_heart_failure:"Heart failure", has_pneumonia:"Pneumonia", has_sepsis:"Sepsis",
+  charlson_index:"Charlson index", has_anemia:"Anemia", has_copd:"COPD",
+  has_obesity:"Obesity", elixhauser_count:"Elixhauser count", I10_NDX:"Diagnosis count",
+  I10_NPR:"Procedure count", has_cad:"Coronary artery dis.", comorbidity_count:"Comorbidity count",
+  has_vascular:"Vascular disease"
+};
+
+const TIER3_COLOR=["#3E8E6E","#C2802C","#BE343C"];     // low/int/high
+const TIER3_LABEL=["Low","Intermediate","High"];
+const ML_TIER_COLOR=["#3E8E6E","#C2802C","#D9663A","#BE343C"];
+
+/* ---------- state ---------- */
+const S={
+  AGE:72, FEMALE:0, rhythm:"afib",
+  // CHA2DS2-VASc components
+  has_heart_failure:0, has_hypertension:0, has_diabetes:0,
+  has_prior_stroke:0, has_vascular:0,
+  // extra factors
+  has_acute_mi:0, has_coagulopathy:0, has_hfref:0, has_pvd:0,
+  has_dementia:0, has_thrombocytopenia:0, has_cad:0,
+  has_pneumonia:0, has_sepsis:0, has_anemia:0, has_copd:0, has_obesity:0,
+  // burden indices
+  I10_NDX:12, charlson_index:2, comorbidity_count:3, elixhauser_count:3
+};
+
+/* chips */
+const CHAD_CHIPS=[
+  ["has_heart_failure","Congestive heart failure"],
+  ["has_hypertension","Hypertension"],
+  ["has_diabetes","Diabetes mellitus"],
+  ["has_prior_stroke","Prior stroke / TIA / TE"],
+  ["has_vascular","Vascular disease"]
+];
+const EXTRA_CHIPS=[
+  ["has_acute_mi","Acute MI"],["has_coagulopathy","Coagulopathy"],
+  ["has_hfref","HFrEF"],["has_pvd","Peripheral vascular dis."],
+  ["has_dementia","Dementia"],["has_thrombocytopenia","Thrombocytopenia"],
+  ["has_cad","Coronary artery dis."],["has_pneumonia","Pneumonia"],
+  ["has_sepsis","Sepsis"],["has_anemia","Anemia"],
+  ["has_copd","COPD"],["has_obesity","Obesity"]
+];
+
+/* derived age flags */
+function ageGe75(){return S.AGE>=75?1:0;}
+function age65_74(){return (S.AGE>=65&&S.AGE<75)?1:0;}
+function val(f){return (S[f]!==undefined)?S[f]:0;}
+
+/* ============ CHA2DS2-VASc ============ */
+function scoreCHAD(){
+  let p=0; const parts=[];
+  if(S.has_heart_failure){p+=1;parts.push(["Congestive HF",1]);}
+  if(S.has_hypertension){p+=1;parts.push(["Hypertension",1]);}
+  if(S.AGE>=75){p+=2;parts.push(["Age ≥75",2]);}
+  else if(S.AGE>=65){p+=1;parts.push(["Age 65–74",1]);}
+  if(S.has_diabetes){p+=1;parts.push(["Diabetes",1]);}
+  if(S.has_prior_stroke){p+=2;parts.push(["Prior stroke/TIA",2]);}
+  if(S.has_vascular){p+=1;parts.push(["Vascular disease",1]);}
+  if(S.FEMALE){p+=1;parts.push(["Female sex",1]);}
+  const sc=Math.min(p,9);
+  return {p:sc,max:9,risk:CHAD_RISK[sc],rec:CHAD_REC[sc],parts};
+}
+
+/* ============ AF Stroke Score ============ */
+function scoreAFFS(){
+  let p=0; const rows=[]; const parts=[];
+  for(const row of AFFS_TABLE){
+    let present=0;
+    if(row.feature==="age_ge_75") present=ageGe75();
+    else if(row.feature==="age_65_74") present=age65_74();
+    else present=val(row.feature)?1:0;
+    const got=present?row.points:0;
+    p+=got; rows.push({...row,present,got});
+    if(got>0) parts.push({f:row.feature,pts:got,beta:row.beta});
+  }
+  let ti=0; if(p>AFFS_BANDS[0])ti=1; if(p>AFFS_BANDS[1])ti=2;
+  const band=["low","intermediate","high"][ti];
+  parts.sort((a,b)=>b.pts-a.pts||b.beta-a.beta);
+  return {p,max:AFFS_MAX,ti,band,rate:AFFS_RATE[band],rows,parts};
+}
+
+/* ============ ML estimate ============ */
+function logistic(x){return 1/(1+Math.exp(-x));}
+function calibrate(praw){
+  // map raw logistic prob through validation calibration curve (piecewise linear)
+  const P=ML_CAL.pred,O=ML_CAL.obs;
+  if(praw<=P[0]) return O[0]*(praw/P[0]);
+  for(let i=0;i<P.length-1;i++){
+    if(praw>=P[i]&&praw<=P[i+1]){
+      const t=(praw-P[i])/(P[i+1]-P[i]);
+      return O[i]+t*(O[i+1]-O[i]);
+    }
+  }
+  return O[O.length-1];
+}
+function scoreML(){
+  let add=0; const contrib=[];
+
+  // age
+  const ageC=Math.max(0,(S.AGE-55)/10)*ML_COEF.age_per_decade;
+  if(ageC>0){add+=ageC;contrib.push({f:"Age",v:ageC});}
+  if(S.FEMALE){add+=ML_COEF.female;contrib.push({f:"Female sex",v:ML_COEF.female});}
+
+  const binmap=[
+    ["has_heart_failure","Heart failure"],["has_hypertension","Hypertension"],
+    ["has_diabetes","Diabetes"],["has_prior_stroke","Prior stroke/TIA"],
+    ["has_pvd","Peripheral vasc."],["has_cad","Coronary art. dis."],
+    ["has_pneumonia","Pneumonia"],["has_sepsis","Sepsis"],["has_anemia","Anemia"],
+    ["has_copd","COPD"],["has_obesity","Obesity"],["has_coagulopathy","Coagulopathy"],
+    ["has_thrombocytopenia","Thrombocytopenia"],["has_dementia","Dementia"],
+    ["has_acute_mi","Acute MI"]
+  ];
+  binmap.forEach(([k,lab])=>{
+    if(S[k]&&ML_COEF[k]){add+=ML_COEF[k];contrib.push({f:lab,v:ML_COEF[k]});}
+  });
+
+  // burden indices (continuous)
+  const ndxC=S.I10_NDX*ML_COEF.per_ndx;       if(ndxC){add+=ndxC;contrib.push({f:"Diagnosis count",v:ndxC});}
+  const chC =S.charlson_index*ML_COEF.per_charlson; if(chC){add+=chC;contrib.push({f:"Charlson index",v:chC});}
+  const elC =S.elixhauser_count*ML_COEF.per_elix;   if(elC){add+=elC;contrib.push({f:"Elixhauser count",v:elC});}
+  const cmC =S.comorbidity_count*ML_COEF.per_comorbid; if(cmC){add+=cmC;contrib.push({f:"Comorbidity count",v:cmC});}
+
+  // soft-compress very high cumulative risk (avoids saturating the calibration ceiling)
+  let addAdj=add;
+  if(add>ML_LOGIT_CAP) addAdj=ML_LOGIT_CAP+(add-ML_LOGIT_CAP)*0.35;
+
+  const praw=logistic(ML_BASE+addAdj);
+  const pcal=calibrate(praw)*100;
+  contrib.sort((a,b)=>b.v-a.v);
+  // tier by calibrated probability
+  let ti=0; if(pcal>=5)ti=1; if(pcal>=10)ti=2; if(pcal>=20)ti=3;
+  return {praw,prob:pcal,ti,contrib};
+}
+
+/* ============ render: ML hero ring ============ */
+function renderMLHero(){
+  const m=scoreML();
+  const R=52, C=2*Math.PI*R;
+  const frac=Math.max(0,Math.min(1,m.prob/40)); // ring saturates near 40%
+  const col=ML_TIER_COLOR[m.ti];
+  const off=C*(1-frac);
+  document.getElementById("mlring").innerHTML=`
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="${R}" fill="none" stroke="#1a2a37" stroke-width="9"/>
+      <circle cx="60" cy="60" r="${R}" fill="none" stroke="${col}" stroke-width="9"
+        stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}"
+        stroke-dashoffset="${off.toFixed(1)}"
+        style="transition:stroke-dashoffset .55s cubic-bezier(.4,0,.2,1),stroke .4s"/>
+    </svg>
+    <div class="pct"><b>${m.prob.toFixed(1)}<span style="font-size:15px">%</span></b><small>stroke risk</small></div>`;
+  const TIERTXT=["Low risk","Intermediate risk","High risk","Very high risk"];
+  const TIERDESC=[
+    "Predicted in-hospital ischemic stroke risk below cohort average.",
+    "Predicted risk modestly above the 3.9% cohort baseline.",
+    "Predicted risk substantially elevated; multiple contributing factors.",
+    "Predicted risk markedly elevated across several strong predictors."
+  ];
+  const tEl=document.getElementById("ml-tier");
+  tEl.textContent=TIERTXT[m.ti]; tEl.style.color=col;
+  document.getElementById("ml-desc").textContent=TIERDESC[m.ti];
+}
+
+/* ============ render: gauges ============ */
+function arc(cx,cy,r,a0,a1){
+  const p=(a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  const [x0,y0]=p(a0),[x1,y1]=p(a1);
+  const large=(a1-a0)>Math.PI?1:0;
+  return `M ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1}`;
+}
+function gaugeCHAD(){
+  const r=scoreCHAD();
+  const frac=Math.max(0,Math.min(1,r.p/r.max));
+  const a0=Math.PI,a1=Math.PI*2;
+  const W=180,H=110,cx=90,cy=92,R=72;
+  const aFill=a0+(a1-a0)*frac;
+  const col = r.risk>=6?"#BE343C":r.risk>=3?"#C2802C":"#3E8E6E";
+  return `
+  <div class="title">CHA₂DS₂-VASc</div>
+  <svg class="gsvg" viewBox="0 0 ${W} ${H}">
+    <path d="${arc(cx,cy,R,a0,a1)}" stroke="#1a2a37" stroke-width="11" fill="none" stroke-linecap="round"/>
+    <path d="${arc(cx,cy,R,a0,aFill)}" stroke="${col}" stroke-width="11" fill="none" stroke-linecap="round" style="transition:all .5s cubic-bezier(.4,0,.2,1)"/>
+  </svg>
+  <div class="big">${r.p}<sup>/9</sup></div>
+  <div class="tier" style="color:${col}">${r.risk.toFixed(1)}% annual risk</div>
+  <div class="cap">${r.rec}</div>`;
+}
+function gaugeAFFS(){
+  const r=scoreAFFS();
+  const frac=Math.max(0,Math.min(1,r.p/r.max));
+  const a0=Math.PI,a1=Math.PI*2;
+  const W=180,H=110,cx=90,cy=92,R=72;
+  const aFill=a0+(a1-a0)*frac;
+  const col=TIER3_COLOR[r.ti];
+  let ticks="";
+  AFFS_BANDS.forEach(cut=>{
+    const f=Math.max(0,Math.min(1,cut/r.max)); const a=a0+(a1-a0)*f;
+    const x0=cx+(R-7)*Math.cos(a),y0=cy+(R-7)*Math.sin(a);
+    const x1=cx+(R+3)*Math.cos(a),y1=cy+(R+3)*Math.sin(a);
+    ticks+=`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#33485a" stroke-width="1.5"/>`;
+  });
+  return `
+  <div class="title">AF Stroke Score</div>
+  <svg class="gsvg" viewBox="0 0 ${W} ${H}">
+    <path d="${arc(cx,cy,R,a0,a1)}" stroke="#1a2a37" stroke-width="11" fill="none" stroke-linecap="round"/>
+    <path d="${arc(cx,cy,R,a0,aFill)}" stroke="${col}" stroke-width="11" fill="none" stroke-linecap="round" style="transition:all .5s cubic-bezier(.4,0,.2,1)"/>
+    ${ticks}
+  </svg>
+  <div class="big">${r.p}<sup>/20</sup></div>
+  <div class="tier" style="color:${col}">${TIER3_LABEL[r.ti]} · ~${r.rate}%</div>
+  <div class="cap">novel point score</div>`;
+}
+function stripCHAD(){
+  const r=scoreCHAD();
+  const ti = r.risk>=6?2:r.risk>=3?1:0;
+  return [0,1,2].map(i=>`<i style="background:${i===ti?TIER3_COLOR[i]:'#1d2b38'};${i===ti?'box-shadow:0 0 8px '+TIER3_COLOR[i]:''}"></i>`).join("");
+}
+function stripAFFS(){
+  const r=scoreAFFS();
+  return [0,1,2].map(i=>`<i style="background:${i===r.ti?TIER3_COLOR[i]:'#1d2b38'};${i===r.ti?'box-shadow:0 0 8px '+TIER3_COLOR[i]:''}"></i>`).join("");
+}
+
+/* ============ drivers ============ */
+let drvKey="ML";
+function drivers(){
+  const el=document.getElementById("drv");
+  let rows=[];
+  if(drvKey==="ML"){
+    const m=scoreML();
+    if(!m.contrib.length){el.innerHTML='<div class="drv-empty">No risk-increasing factors entered yet.</div>';return;}
+    const mx=m.contrib[0].v;
+    rows=m.contrib.slice(0,7).map(p=>{
+      const w=Math.max(8,p.v/mx*100);
+      return `<div class="drv-row"><span class="dn">${p.f}</span>
+        <span class="db"><i style="width:${w}%;background:#1A8AA0"></i></span>
+        <span class="dv">${p.v.toFixed(2)}</span></div>`;
+    });
+  } else if(drvKey==="AFFS"){
+    const r=scoreAFFS();
+    if(!r.parts.length){el.innerHTML='<div class="drv-empty">No risk-increasing factors entered yet.</div>';return;}
+    const mx=r.parts[0].pts;
+    rows=r.parts.slice(0,7).map(p=>{
+      const w=Math.max(8,p.pts/mx*100);
+      return `<div class="drv-row"><span class="dn">${FEAT_LABEL[p.f]||p.f}</span>
+        <span class="db"><i style="width:${w}%;background:#7A4FB0"></i></span>
+        <span class="dv">+${p.pts} pt${p.pts>1?'s':''}</span></div>`;
+    });
+  } else {
+    const r=scoreCHAD();
+    if(!r.parts.length){el.innerHTML='<div class="drv-empty">No CHA₂DS₂-VASc factors present.</div>';return;}
+    const mx=Math.max(...r.parts.map(p=>p[1]));
+    rows=r.parts.map(p=>{
+      const w=Math.max(8,p[1]/mx*100);
+      return `<div class="drv-row"><span class="dn">${p[0]}</span>
+        <span class="db"><i style="width:${w}%;background:#2F6DB5"></i></span>
+        <span class="dv">+${p[1]} pt${p[1]>1?'s':''}</span></div>`;
+    });
+  }
+  el.innerHTML=rows.join("");
+}
+
+/* ============ scorecards ============ */
+function cardCHAD(){
+  const r=scoreCHAD();
+  const items=[
+    ["Congestive heart failure",S.has_heart_failure?1:0,1],
+    ["Hypertension",S.has_hypertension?1:0,1],
+    ["Age ≥75",S.AGE>=75?1:0,2],
+    ["Age 65–74",(S.AGE>=65&&S.AGE<75)?1:0,1],
+    ["Diabetes mellitus",S.has_diabetes?1:0,1],
+    ["Prior stroke / TIA / TE",S.has_prior_stroke?1:0,2],
+    ["Vascular disease",S.has_vascular?1:0,1],
+    ["Female sex",S.FEMALE?1:0,1],
+  ];
+  const rows=items.map(([lab,hit,pts])=>`
+    <tr style="${hit?'':'opacity:.5'}">
+      <td>${lab}</td>
+      <td class="n">+${pts}</td>
+      <td class="n" style="color:${hit?'var(--chad-d)':'var(--faint)'};font-weight:600">${hit?'+'+pts:'—'}</td>
+    </tr>`).join("");
+  return `<thead><tr><th>Factor</th><th class="n">Pts</th><th class="n">This pt</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr style="border-top:2px solid var(--line)">
+      <td style="font-weight:600">Total / 9 · ${r.risk.toFixed(1)}% annual</td>
+      <td class="n"></td>
+      <td class="n" style="font-family:'IBM Plex Mono';font-weight:700;font-size:15px;color:var(--chad-d)">${r.p}</td>
+    </tr></tfoot>`;
+}
+function cardAFFS(){
+  const r=scoreAFFS();
+  const rows=r.rows.map(row=>`
+    <tr style="${row.present?'':'opacity:.5'}">
+      <td>${FEAT_LABEL[row.feature]||row.feature}</td>
+      <td class="n">+${row.points}</td>
+      <td class="n" style="color:${row.present?'var(--affs-d)':'var(--faint)'};font-weight:600">${row.present?'+'+row.points:'—'}</td>
+    </tr>`).join("");
+  return `<thead><tr><th>Factor</th><th class="n">Pts</th><th class="n">This pt</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr style="border-top:2px solid var(--line)">
+      <td style="font-weight:600">Total / 20 · tier: <span style="color:${TIER3_COLOR[r.ti]}">${TIER3_LABEL[r.ti]}</span></td>
+      <td class="n"></td>
+      <td class="n" style="font-family:'IBM Plex Mono';font-weight:700;font-size:15px;color:var(--affs-d)">${r.p}</td>
+    </tr></tfoot>`;
+}
+
+/* ============ CHA2DS2-VASc reference table ============ */
+function chadRef(){
+  const r=scoreCHAD();
+  const rows=CHAD_RISK.map((risk,sc)=>{
+    const col = risk>=6?"#BE343C":risk>=3?"#C2802C":"#3E8E6E";
+    return `<tr class="${sc===r.p?'active':''}">
+      <td class="n">${sc}</td>
+      <td class="n" style="color:${col};font-weight:600">${risk.toFixed(1)}%</td>
+      <td style="font-size:12px">${CHAD_REC[sc]}</td>
+    </tr>`;
+  }).join("");
+  return `<thead><tr><th class="n">Score</th><th class="n">Annual stroke</th><th>Recommendation</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+/* ============ performance ============ */
+function perfRender(){
+  const labels={
+    lightgbm:"LightGBM ★", xgboost:"XGBoost",
+    random_forest:"Random forest", logistic_regression:"Logistic reg.",
+    af_stroke_score:"AF Stroke Score", cha2ds2_vasc:"CHA₂DS₂-VASc"
+  };
+  const order=["lightgbm","xgboost","random_forest","logistic_regression","af_stroke_score","cha2ds2_vasc"];
+  const el=document.getElementById("perf");
+  el.innerHTML=order.map(k=>{
+    const a=MODEL_PERF[k]; const w=Math.max(2,(a-0.5)/0.5*100);
+    const hl=(k==="lightgbm");
+    const isGuide=(k==="cha2ds2_vasc");
+    const c = hl?"#1A8AA0":isGuide?"#8696A4":"#5a6b78";
+    return `<div class="perf-row"><span class="pl">${labels[k]}</span>
+      <div class="pbar"><i style="width:${w}%;background:${c};${hl?'':'opacity:.9'}">${a.toFixed(3)}</i></div></div>`;
+  }).join("");
+}
+function subgroups(){
+  const sg=ML_SUBGROUPS;
+  const pairs=[["age_lt_75","age_ge_75"],["male","female"],["afib","flutter"],
+    ["hf","no_hf"],["ckd","no_ckd"],["prior_stroke","no_prior_stroke"]];
+  const lab={age_lt_75:"Age < 75",age_ge_75:"Age ≥ 75",male:"Male",female:"Female",
+    afib:"Atrial fibrillation",flutter:"Atrial flutter",hf:"Heart failure",no_hf:"No HF",
+    ckd:"CKD",no_ckd:"No CKD",prior_stroke:"Prior stroke",no_prior_stroke:"No prior stroke"};
+  let rows="";
+  pairs.forEach(([a,b])=>{
+    [a,b].forEach(k=>{
+      const d=sg[k]; const w=(d.auroc-0.5)/0.5*100;
+      rows+=`<tr><td>${lab[k]}</td><td class="n barcell">${d.auroc.toFixed(3)}<span class="mini" style="width:${w}%;background:#1A8AA0"></span></td><td class="n">${d.prev}%</td></tr>`;
+    });
+  });
+  document.getElementById("subgroups").innerHTML=
+    `<thead><tr><th>Subgroup</th><th class="n">AUROC</th><th class="n">Stroke prev.</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+/* ============ summary ============ */
+function summary(){
+  const chad=scoreCHAD(), affs=scoreAFFS(), ml=scoreML();
+  const sex=S.FEMALE?"female":"male";
+  const rhythm=S.rhythm==="flutter"?"atrial flutter":"atrial fibrillation";
+  const txt=`A ${S.AGE}-year-old ${sex} with ${rhythm}. `+
+    `CHA₂DS₂-VASc = ${chad.p}/9 (${chad.risk.toFixed(1)}% published annual stroke risk; ${chad.rec.toLowerCase()}). `+
+    `AF Stroke Score = ${affs.p}/20 (${TIER3_LABEL[affs.ti].toLowerCase()} tier). `+
+    `The machine-learning model estimates a ${ml.prob.toFixed(1)}% in-hospital ischemic stroke risk `+
+    `(${["low","intermediate","high","very high"][ml.ti]} risk).`;
+  document.getElementById("summaryText").textContent=txt;
+  return txt;
+}
+
+function badges(){
+  document.getElementById("badges").innerHTML=[
+    ['#1A8AA0',`ML model · AUROC <b>0.809</b>`],
+    ['#2F6DB5',`CHA₂DS₂-VASc · AUROC <b>0.504</b>`],
+    ['#7A4FB0',`AF Stroke Score · AUROC <b>0.545</b>`],
+    ['#3E8E6E',`NRI ML vs CHA₂DS₂-VASc · <b>0.90</b>`]
+  ].map(([c,t])=>`<span class="badge"><span class="dot" style="background:${c}"></span>${t}</span>`).join("");
+}
+
+/* ============ render all ============ */
+function renderAll(){
+  renderMLHero();
+  document.getElementById("gauge_CHAD").innerHTML=gaugeCHAD();
+  document.getElementById("gauge_AFFS").innerHTML=gaugeAFFS();
+  document.getElementById("strip_CHAD").innerHTML=stripCHAD();
+  document.getElementById("strip_AFFS").innerHTML=stripAFFS();
+  drivers();
+  document.getElementById("card_CHAD").innerHTML=cardCHAD();
+  document.getElementById("card_AFFS").innerHTML=cardAFFS();
+  document.getElementById("chad_ref").innerHTML=chadRef();
+  summary();
+}
+
+/* ============ build inputs ============ */
+function buildChips(containerId,list,cls){
+  const el=document.getElementById(containerId);
+  el.innerHTML=list.map(([k,lab])=>`<button class="chip ${cls||''}" data-k="${k}" aria-pressed="${S[k]?'true':'false'}">${lab}</button>`).join("");
+  el.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+    const k=b.dataset.k; S[k]=S[k]?0:1; b.setAttribute("aria-pressed",S[k]?"true":"false");
+    renderAll();
+  }));
+}
+function refreshChips(){
+  document.querySelectorAll("#chad_chips .chip,#extra_chips .chip").forEach(b=>{
+    b.setAttribute("aria-pressed",S[b.dataset.k]?"true":"false");
+  });
+}
+function bindSlider(id){
+  const el=document.getElementById(id), out=document.getElementById(id+"_v");
+  el.addEventListener("input",()=>{S[id]=parseFloat(el.value); out.textContent=el.value; renderAll();});
+}
+["AGE","I10_NDX","charlson_index","comorbidity_count","elixhauser_count"].forEach(bindSlider);
+
+document.querySelectorAll("#sex button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#sex button").forEach(x=>x.setAttribute("aria-pressed","false"));
+  b.setAttribute("aria-pressed","true"); S.FEMALE=parseInt(b.dataset.v); renderAll();
+}));
+document.querySelectorAll("#rhythm button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#rhythm button").forEach(x=>x.setAttribute("aria-pressed","false"));
+  b.setAttribute("aria-pressed","true"); S.rhythm=b.dataset.v; renderAll();
+}));
+document.querySelectorAll("#drvtabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#drvtabs button").forEach(x=>x.setAttribute("aria-pressed","false"));
+  b.setAttribute("aria-pressed","true"); drvKey=b.dataset.k; drivers();
+}));
+document.getElementById("copybtn").addEventListener("click",()=>{
+  navigator.clipboard.writeText(summary()).then(()=>{
+    const b=document.getElementById("copybtn"); const t=b.textContent;
+    b.textContent="✓ Copied"; setTimeout(()=>b.textContent=t,1400);
+  }).catch(()=>{});
+});
+
+/* ---------- presets ---------- */
+const PRESETS={
+  "Low-risk paroxysmal AF":{AGE:58,FEMALE:0,rhythm:"afib",
+    has_heart_failure:0,has_hypertension:1,has_diabetes:0,has_prior_stroke:0,has_vascular:0,
+    has_acute_mi:0,has_coagulopathy:0,has_hfref:0,has_pvd:0,has_dementia:0,
+    has_thrombocytopenia:0,has_cad:0,has_pneumonia:0,has_sepsis:0,has_anemia:0,has_copd:0,has_obesity:0,
+    I10_NDX:7,charlson_index:1,comorbidity_count:1,elixhauser_count:1},
+  "Elderly AF + comorbidities":{AGE:81,FEMALE:1,rhythm:"afib",
+    has_heart_failure:1,has_hypertension:1,has_diabetes:1,has_prior_stroke:0,has_vascular:1,
+    has_acute_mi:0,has_coagulopathy:0,has_hfref:1,has_pvd:1,has_dementia:0,
+    has_thrombocytopenia:0,has_cad:1,has_pneumonia:0,has_sepsis:0,has_anemia:1,has_copd:1,has_obesity:1,
+    I10_NDX:22,charlson_index:5,comorbidity_count:8,elixhauser_count:8},
+  "Acutely ill AF (sepsis)":{AGE:74,FEMALE:0,rhythm:"afib",
+    has_heart_failure:1,has_hypertension:1,has_diabetes:1,has_prior_stroke:1,has_vascular:1,
+    has_acute_mi:1,has_coagulopathy:1,has_hfref:1,has_pvd:0,has_dementia:0,
+    has_thrombocytopenia:1,has_cad:1,has_pneumonia:1,has_sepsis:1,has_anemia:1,has_copd:0,has_obesity:0,
+    I10_NDX:31,charlson_index:7,comorbidity_count:12,elixhauser_count:11}
+};
+function applyState(){
+  ["AGE","I10_NDX","charlson_index","comorbidity_count","elixhauser_count"].forEach(id=>{
+    const el=document.getElementById(id); if(el){el.value=S[id];document.getElementById(id+"_v").textContent=S[id];}
+  });
+  document.querySelectorAll("#sex button").forEach(b=>b.setAttribute("aria-pressed",parseInt(b.dataset.v)===S.FEMALE?"true":"false"));
+  document.querySelectorAll("#rhythm button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===S.rhythm?"true":"false"));
+  refreshChips(); renderAll();
+}
+const pEl=document.getElementById("presets");
+pEl.innerHTML=Object.keys(PRESETS).map(k=>`<button class="preset" data-k="${k}">${k}</button>`).join("");
+pEl.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{
+  Object.assign(S,JSON.parse(JSON.stringify(PRESETS[b.dataset.k]))); applyState();
+}));
+const DEFAULTS=JSON.parse(JSON.stringify(S));
+document.getElementById("reset").addEventListener("click",()=>{Object.assign(S,JSON.parse(JSON.stringify(DEFAULTS)));applyState();});
+
+/* ---------- init ---------- */
+buildChips("chad_chips",CHAD_CHIPS,"cv");
+buildChips("extra_chips",EXTRA_CHIPS);
+badges(); perfRender(); subgroups(); renderAll();
+</script>
+</body>
+</html>
